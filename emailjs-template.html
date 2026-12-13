@@ -1,0 +1,82 @@
+<!-- Venusescort Booking Notification — Copy this into EmailJS Template Editor -->
+<!-- Replace "Venusescort" with your brand name if needed -->
+<!-- Variables: {{muse_name}} {{duration}} {{date}} {{time}} {{price}} {{first_name}} {{last_name}} {{email}} {{phone}} {{preferred_contact}} {{submitted_at}} -->
+
+<div style="background:#f9f7f4;padding:2rem;font-family:Helvetica Neue,Helvetica,Arial,sans-serif;">
+  <div style="max-width:560px;margin:0 auto;">
+
+    <!-- Header -->
+    <div style="border-bottom:1px solid #e0dbd5;padding-bottom:1rem;margin-bottom:1.5rem;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.3em;text-transform:uppercase;color:#1a1a1a;">Venusescort</div>
+    </div>
+
+    <!-- Badge -->
+    <div style="display:inline-block;background:#1a1a1a;color:#f9f7f4;font-size:10px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;padding:4px 10px;border-radius:2px;margin-bottom:16px;">
+      New Booking Request
+    </div>
+
+    <!-- Muse -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Muse</div>
+      <div style="font-size:20px;font-weight:700;color:#1a1a1a;">{{muse_name}}</div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #e0dbd5;margin:20px 0;" />
+
+    <!-- Session -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Date</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{date}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Time</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{time}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Duration</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{duration}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Price</div>
+        <div style="font-size:14px;font-weight:700;color:#1a1a1a;">{{price}}</div>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #e0dbd5;margin:20px 0;" />
+
+    <!-- Client -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">First Name</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{first_name}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Last Name</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{last_name}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Email</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{email}}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Phone</div>
+        <div style="font-size:14px;color:#1a1a1a;">{{phone}}</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <div style="font-size:10px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:#888;margin-bottom:4px;">Preferred Contact</div>
+      <div style="font-size:14px;color:#1a1a1a;text-transform:capitalize;">{{preferred_contact}}</div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #e0dbd5;margin:20px 0;" />
+
+    <!-- Footer -->
+    <div style="font-size:11px;color:#aaa;text-align:center;line-height:1.6;">
+      Submitted {{submitted_at}}<br />
+      Automated notification from Venusescort
+    </div>
+
+  </div>
+</div>
