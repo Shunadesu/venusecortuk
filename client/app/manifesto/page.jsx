@@ -7,7 +7,7 @@ export const metadata = {
 
 export default async function ManifestoPage() {
   const data = await getManifesto();
-  const items = data?.items ?? [];
+  const items = (data?.items ?? []).filter((item) => item.visible !== false);
 
   return (
     <div className="pt-14 min-h-screen">

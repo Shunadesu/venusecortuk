@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { HiOutlineMail } from 'react-icons/hi';
+import { HiOutlineMail, HiOutlineViewGrid } from 'react-icons/hi';
 import api from '../api/axios';
+import PageHeader from '../components/ui/PageHeader';
+import Button from '../components/ui/Button';
+import EmptyState from '../components/ui/EmptyState';
+import { toast } from '../components/ui/Toast';
 
 export default function Subscribers() {
   const [data, setData] = useState({ subscribers: [], total: 0, page: 1, pages: 0 });
@@ -9,61 +13,74 @@ export default function Subscribers() {
 
   useEffect(() => {
     setLoading(true);
-    api.get('/admin/subscribers', { params: { page, limit: 50 } })
-      .then(({ data: res }) => setData({ subscribers: res.subscribers ?? [], total: res.total ?? 0, page: res.page ?? 1, pages: res.pages ?? 0 }))
+    api
+      .get('/admin/subscribers', { params: { page, limit: 50 } })
+      .then(({ data: res }) =>
+        setData({ subscribers: res.subscribers ?? [], total: res.total ?? 0, page: res.page ?? 1, pages: res.pages ?? 0 })
+      )
+      .catch((err) => toast(err.response?.data?.message || 'Load failed', 'error'))
       .finally(() => setLoading(false));
   }, [page]);
 
-  if (loading) return <div className="text-gray-500">Loading...</div>;
-
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900 mb-6 tracking-[0.16em] uppercase">
-        Subscribers
-      </h1>
-      <p className="text-gray-500 mb-4">Total: {data.total}</p>
-      <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+      <PageHeader
+        eyebrow="Contact"
+        title="Subscribers"
+        description={`${data.total} people receive the House newsletter.`}
+      />
+
+      <div className="overflow-hidden rounded-xl border border-ink-line bg-white shadow-card">
         <table className="w-full">
-          <thead className="bg-gray-100 text-left text-sm font-medium text-gray-900">
-            <tr>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Subscribed</th>
+          <thead>
+            <tr className="border-b border-ink-line bg-cream-100 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              <th className="px-4 py-2.5">Email</th>
+              <th className="px-4 py-2.5">Subscribed</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
-            {data.subscribers.map((s) => (
-              <tr key={s._id} className="text-gray-900">
-                <td className="px-4 py-3 flex items-center gap-2">
-                  <HiOutlineMail className="w-4 h-4 text-gray-500" />
-                  {s.email}
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-500">
-                  {s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '–'}
+          <tbody className="divide-y divide-ink-line/70">
+            {loading ? (
+              [0, 1, 2].map((i) => (
+                <tr key={i}>
+                  <td colSpan={2} className="px-4 py-3">
+                    <div className="h-4 w-1/2 animate-pulse rounded bg-cream-200" />
+                  </td>
+                </tr>
+              ))
+            ) : data.subscribers.length === 0 ? (
+              <tr>
+                <td colSpan={2}>
+                  <EmptyState icon={HiOutlineViewGrid} title="No subscribers yet" description="Signups from the site will appear here." />
                 </td>
               </tr>
-            ))}
+            ) : (
+              data.subscribers.map((s) => (
+                <tr key={s._id} className="hover:bg-cream-50">
+                  <td className="flex items-center gap-2 px-4 py-3 text-sm text-ink">
+                    <HiOutlineMail className="h-4 w-4 text-ink-muted" />
+                    {s.email}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-ink-muted">
+                    {s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '–'}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
+
       {data.pages > 1 && (
-        <div className="flex gap-2 mt-4">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
-            className="px-3 py-1.5 rounded-lg border border-gray-300 disabled:opacity-50 text-gray-700 hover:bg-gray-50"
-          >
+        <div className="mt-4 flex items-center gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             Previous
-          </button>
-          <span className="py-1.5 text-gray-600">Page {page} of {data.pages}</span>
-          <button
-            type="button"
-            disabled={page >= data.pages}
-            onClick={() => setPage((p) => p + 1)}
-            className="px-3 py-1.5 rounded-lg border border-gray-300 disabled:opacity-50 text-gray-700 hover:bg-gray-50"
-          >
+          </Button>
+          <span className="text-sm text-ink-muted">
+            Page {page} of {data.pages}
+          </span>
+          <Button variant="outline" size="sm" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)}>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

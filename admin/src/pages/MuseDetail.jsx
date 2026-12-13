@@ -3,6 +3,10 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { HiOutlineArrowLeft } from 'react-icons/hi';
 import api from '../api/axios';
 
+import PageHeader from '../components/ui/PageHeader';
+import { resolveImageUrl } from '../components/ImageUploader';
+import Badge from '../components/ui/Badge';
+
 const TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'photos', label: 'Photos' },
@@ -11,13 +15,8 @@ const TABS = [
   { id: 'interview', label: 'Interview' },
 ];
 
-const uploadsBase = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
-  : '';
-
 function getImageSrc(url) {
-  if (!url) return null;
-  return url.startsWith('/') ? `${uploadsBase}${url}` : url;
+  return resolveImageUrl(url);
 }
 
 const PROFILE_LABELS = {
@@ -99,7 +98,7 @@ export default function MuseDetail() {
     setLoading(true);
     setError(null);
     api
-      .get(`/api/muses/${slug}`)
+      .get(`/muses/${slug}`)
       .then((res) => setMuse(res.data))
       .catch((err) => setError(err.response?.data?.message || 'Failed to load profile'))
       .finally(() => setLoading(false));
@@ -164,6 +163,19 @@ export default function MuseDetail() {
       </header>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <PageHeader
+          eyebrow="Muse preview"
+          title={muse.name}
+          description={tagline || 'Public profile preview, exactly as visitors see it.'}
+          actions={
+            <Link
+              to={`/muses/edit/${muse._id}`}
+              className="rounded-lg bg-noir px-4 py-2 text-sm font-medium text-cream-50 hover:bg-noir-light"
+            >
+              Edit Muse
+            </Link>
+          }
+        />
         {/* Tabs */}
         <nav className="flex flex-wrap gap-6 border-b border-gray-200 mb-8" aria-label="Content">
           {TABS.map((t) => (
@@ -186,12 +198,19 @@ export default function MuseDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
           <div className="lg:col-span-7 space-y-8">
             <div>
-              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-700 mb-1">
+              <span className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-700 mb-1">
                 High class escort model
-              </p>
+              </span>
               <h1 className="text-3xl sm:text-4xl font-serif font-bold text-gray-900 tracking-tight uppercase">
                 {muse.name}
               </h1>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {muse.tier && <Badge tone="gold" className="capitalize">{muse.tier}</Badge>}
+                <Badge tone={muse.visible === false ? 'neutral' : 'green'}>
+                  {muse.visible === false ? 'Hidden' : 'Visible'}
+                </Badge>
+                {muse.featured && <Badge tone="amber">Featured</Badge>}
+              </div>
             </div>
 
             {activeTab === 'profile' && (

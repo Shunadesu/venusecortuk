@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 // Requests from the browser go to /api and /uploads on the Vite dev server,
 // and are then proxied to this target, so the real BE domain is not exposed
 // in frontend code during development.
-const DEV_API_TARGET = 'https://kimphat.shop';
+const DEV_API_TARGET = 'https://venusecort.online';
 // const DEV_API_TARGET = 'http://localhost:2802';
 
 export default defineConfig({

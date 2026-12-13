@@ -2,17 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-white text-gray-900 antialiased;
+@layer base {
+  html {
+    @apply antialiased;
+  }
+  body {
+    @apply bg-cream-50 text-ink;
+  }
+  ::selection {
+    @apply bg-warm-gold/25;
+  }
 }
 
-/* Input/textarea */
-input:not([type="checkbox"]):not([type="radio"]),
-textarea,
-select {
-  @apply bg-white border-gray-300 text-gray-900;
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-ink-line bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 transition-colors focus:border-warm-gold focus:outline-none focus:ring-2 focus:ring-warm-gold/20;
+  }
+  .field-sm {
+    @apply rounded-md px-2 py-1.5;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium uppercase tracking-[0.08em] text-ink-soft;
+  }
+  .hint {
+    @apply mt-1 text-xs text-ink-muted;
+  }
+  .section-title {
+    @apply border-b border-ink-line pb-2 font-serif text-lg text-ink;
+  }
 }
-input::placeholder,
-textarea::placeholder {
-  @apply text-gray-400;
+
+/* Keep native controls consistent */
+input[type='checkbox'],
+input[type='radio'] {
+  @apply h-4 w-4 rounded border-ink-line text-warm-gold accent-warm-gold;
 }

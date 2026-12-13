@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
-import { HiOutlineSave } from 'react-icons/hi';
+import { HiOutlineSave, HiOutlinePlus, HiOutlineTrash } from 'react-icons/hi';
 import api from '../api/axios';
+import PageHeader from '../components/ui/PageHeader';
+import Button from '../components/ui/Button';
+import Card, { CardHeader, CardBody } from '../components/ui/Card';
+import Field, { Textarea } from '../components/ui/Field';
+import { toast } from '../components/ui/Toast';
 
 const CONNECT_LINKS = [
   { key: 'instagramUrl', label: 'Instagram', placeholder: 'https://instagram.com/...' },
@@ -9,6 +14,8 @@ const CONNECT_LINKS = [
   { key: 'telegramUrl', label: 'Telegram', placeholder: 'https://t.me/...' },
   { key: 'emailUrl', label: 'Email', placeholder: 'mailto:contact@example.com or email' },
 ];
+
+const EMPTY_ACCORDION = { title: '', body: '' };
 
 export default function SiteSettings() {
   const [form, setForm] = useState({
@@ -23,19 +30,19 @@ export default function SiteSettings() {
     termsText: '',
     contactIntro: '',
     agencyHours: '',
-    contactAccordions: [{ title: '', body: '' }, { title: '', body: '' }],
+    contactAccordions: [EMPTY_ACCORDION, EMPTY_ACCORDION],
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
 
   useEffect(() => {
     api
       .get('/admin/site')
       .then(({ data }) => {
-        const acc = Array.isArray(data.contactAccordions) && data.contactAccordions.length
-          ? data.contactAccordions
-          : [{ title: '', body: '' }, { title: '', body: '' }];
+        const acc =
+          Array.isArray(data.contactAccordions) && data.contactAccordions.length
+            ? data.contactAccordions
+            : [EMPTY_ACCORDION, EMPTY_ACCORDION];
         setForm({
           brandName: data.brandName ?? '',
           slogan: data.slogan ?? '',
@@ -48,24 +55,23 @@ export default function SiteSettings() {
           termsText: data.termsText ?? '',
           contactIntro: data.contactIntro ?? '',
           agencyHours: data.agencyHours ?? '',
-          contactAccordions: [acc[0] || { title: '', body: '' }, acc[1] || { title: '', body: '' }],
+          contactAccordions: acc,
         });
       })
-      .catch(() => setMessage('Failed to load'))
+      .catch(() => toast('Failed to load site settings', 'error'))
       .finally(() => setLoading(false));
   }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
     try {
       const payload = { ...form };
       payload.contactAccordions = form.contactAccordions.filter((a) => a.title || a.body);
       await api.put('/admin/site', payload);
-      setMessage('Saved successfully');
+      toast('Site settings saved.');
     } catch (err) {
-      setMessage(err.response?.data?.message || 'Save failed');
+      toast(err.response?.data?.message || 'Save failed', 'error');
     } finally {
       setSaving(false);
     }
@@ -79,138 +85,139 @@ export default function SiteSettings() {
     });
   };
 
-  if (loading) return <div className="text-gray-500">Loading...</div>;
+  const addAccordion = () => setForm((f) => ({ ...f, contactAccordions: [...f.contactAccordions, EMPTY_ACCORDION] }));
+  const removeAccordion = (i) =>
+    setForm((f) => ({ ...f, contactAccordions: f.contactAccordions.filter((_, j) => j !== i) }));
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold text-gray-900 mb-6 tracking-[0.16em] uppercase">
-        Site Settings
-      </h1>
-      <form onSubmit={handleSubmit} className="max-w-2xl space-y-8">
-        {message && (
-          <p className={`text-sm ${message.includes('Saved') ? 'text-green-600' : 'text-red-600'}`}>
-            {message}
-          </p>
-        )}
+    <div className="max-w-3xl">
+      <PageHeader
+        eyebrow="System"
+        title="Site Settings"
+        description="Brand, connect links, contact page content and terms."
+      />
 
-        {/* General */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
-            General
-          </h2>
-          {['brandName', 'slogan', 'heroImageUrl'].map((key) => (
-            <div key={key}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {key.replace(/([A-Z])/g, ' $1').trim()}
-              </label>
-              <input
-                type={key.includes('Url') ? 'url' : 'text'}
-                value={form[key]}
-                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
+      {loading ? (
+        <div className="h-96 animate-pulse rounded-xl bg-cream-200/70" />
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <Card>
+            <CardHeader title="General" subtitle="Brand name, slogan and hero image." />
+            <CardBody className="space-y-4">
+              <Field
+                label="Brand name"
+                value={form.brandName}
+                onChange={(e) => setForm((f) => ({ ...f, brandName: e.target.value }))}
               />
-            </div>
-          ))}
-        </div>
-
-        {/* Connect Links */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
-            Connect Links
-          </h2>
-          <p className="text-sm text-gray-500">
-            Add links to show connect icons in the footer. Leave empty if not used.
-          </p>
-          {CONNECT_LINKS.map(({ key, label, placeholder }) => (
-            <div key={key}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-              <input
-                type={key === 'emailUrl' || key === 'whatsappUrl' ? 'text' : 'url'}
-                value={form[key]}
-                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                placeholder={placeholder}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
+              <Field
+                label="Slogan"
+                value={form.slogan}
+                onChange={(e) => setForm((f) => ({ ...f, slogan: e.target.value }))}
               />
-              {key === 'emailUrl' && (
-                <p className="text-xs text-gray-500 mt-1">
-                  Enter email (e.g. contact@site.com) or mailto:contact@site.com
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
+              <Field
+                label="Hero image URL"
+                value={form.heroImageUrl}
+                onChange={(e) => setForm((f) => ({ ...f, heroImageUrl: e.target.value }))}
+                placeholder="https://... or /uploads/..."
+              />
+            </CardBody>
+          </Card>
 
-        {/* Contact page */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
-            Contact page (Information / Contact)
-          </h2>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Contact intro (left column)</label>
-            <textarea
-              value={form.contactIntro}
-              onChange={(e) => setForm((f) => ({ ...f, contactIntro: e.target.value }))}
-              placeholder="Intro text for Contact page, left column..."
-              rows={4}
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Agency hours</label>
-            <textarea
-              value={form.agencyHours}
-              onChange={(e) => setForm((f) => ({ ...f, agencyHours: e.target.value }))}
-              placeholder="Mon–Fri: 10:00 – 20:00\nSat: 12:00 – 18:00"
-              rows={3}
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Accordions (e.g. Order formula, Payment options)</label>
-            {(form.contactAccordions || []).map((acc, i) => (
-              <div key={i} className="mb-4 p-4 rounded-lg border border-gray-200 bg-gray-50/50 space-y-2">
-                <input
-                  value={acc.title ?? ''}
-                  onChange={(e) => updateAccordion(i, 'title', e.target.value)}
-                  placeholder={`Accordion ${i + 1} title`}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
+          <Card>
+            <CardHeader title="Connect links" subtitle="Icons shown in the footer. Leave empty if not used." />
+            <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {CONNECT_LINKS.map(({ key, label, placeholder }) => (
+                <Field
+                  key={key}
+                  label={label}
+                  type={key === 'emailUrl' || key === 'whatsappUrl' ? 'text' : 'url'}
+                  value={form[key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                  placeholder={placeholder}
+                  hint={key === 'emailUrl' ? 'Email or mailto:contact@site.com' : undefined}
                 />
-                <textarea
-                  value={acc.body ?? ''}
-                  onChange={(e) => updateAccordion(i, 'body', e.target.value)}
-                  placeholder={`Accordion ${i + 1} body`}
-                  rows={2}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-                />
+              ))}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Contact page" subtitle="Information column and accordions." />
+            <CardBody className="space-y-4">
+              <Textarea
+                label="Contact intro (left column)"
+                value={form.contactIntro}
+                onChange={(e) => setForm((f) => ({ ...f, contactIntro: e.target.value }))}
+                rows={4}
+                placeholder="Intro text for the Contact page..."
+              />
+              <Textarea
+                label="Agency hours"
+                value={form.agencyHours}
+                onChange={(e) => setForm((f) => ({ ...f, agencyHours: e.target.value }))}
+                rows={3}
+                placeholder={'Mon–Fri: 10:00 – 20:00\nSat: 12:00 – 18:00'}
+              />
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-ink-soft">
+                    Accordions (e.g. Order formula, Payment options)
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={addAccordion}>
+                    <HiOutlinePlus className="h-3.5 w-3.5" /> Add
+                  </Button>
+                </div>
+                <div className="space-y-3">
+                  {form.contactAccordions.map((acc, i) => (
+                    <div key={i} className="rounded-lg border border-ink-line bg-cream-50 p-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-xs text-ink-muted">Accordion {i + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeAccordion(i)}
+                          className="rounded p-1 text-red-600 hover:bg-red-50"
+                          title="Remove"
+                        >
+                          <HiOutlineTrash className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <Field
+                        value={acc.title ?? ''}
+                        onChange={(e) => updateAccordion(i, 'title', e.target.value)}
+                        placeholder="Title"
+                        className="mb-2"
+                      />
+                      <Textarea
+                        value={acc.body ?? ''}
+                        onChange={(e) => updateAccordion(i, 'body', e.target.value)}
+                        placeholder="Body"
+                        rows={2}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
+            </CardBody>
+          </Card>
 
-        {/* Terms */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-2">
-            Terms
-          </h2>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Terms text</label>
-            <textarea
-              value={form.termsText}
-              onChange={(e) => setForm((f) => ({ ...f, termsText: e.target.value }))}
-              rows={4}
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
-            />
-          </div>
-        </div>
+          <Card>
+            <CardHeader title="Terms" subtitle="Text shown on the terms page." />
+            <CardBody>
+              <Textarea
+                label="Terms text"
+                value={form.termsText}
+                onChange={(e) => setForm((f) => ({ ...f, termsText: e.target.value }))}
+                rows={5}
+              />
+            </CardBody>
+          </Card>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-900 text-white font-medium hover:bg-gray-800 disabled:opacity-50"
-        >
-          <HiOutlineSave className="w-5 h-5" /> Save
-        </button>
-      </form>
+          <div className="sticky bottom-4 flex justify-end rounded-xl border border-ink-line bg-white/95 px-4 py-3 shadow-float backdrop-blur">
+            <Button type="submit" disabled={saving} size="lg">
+              <HiOutlineSave className="h-4 w-4" /> {saving ? 'Saving...' : 'Save settings'}
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

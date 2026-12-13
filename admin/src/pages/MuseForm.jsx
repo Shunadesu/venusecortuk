@@ -1,7 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { HiOutlineArrowLeft } from 'react-icons/hi';
 import api from '../api/axios';
+import PageHeader from '../components/ui/PageHeader';
+import Card, { CardHeader, CardBody } from '../components/ui/Card';
+import Button from '../components/ui/Button';
+import Field, { Checkbox, Select, Textarea } from '../components/ui/Field';
+import ImageUploader, { existingItem, fileItem } from '../components/ImageUploader';
+import { toast } from '../components/ui/Toast';
 
 const DISCIPLINE_ORDER = ['kink', 'somatics', 'femme'];
 
@@ -29,8 +35,7 @@ const PROFILE_KEYS = [
   { key: 'eyecolour', label: 'Eyecolour' },
 ];
 
-const emptyProfile = () =>
-  Object.fromEntries(PROFILE_KEYS.map(({ key }) => [key, '']));
+const emptyProfile = () => Object.fromEntries(PROFILE_KEYS.map(({ key }) => [key, '']));
 
 const TIER_OPTIONS = [
   { value: 'sweet', label: 'Sweet High Class Escort' },
@@ -48,10 +53,10 @@ const initialForm = {
   profile: emptyProfile(),
   eroticPreferences: [],
   bio: '',
-  imageUrl: '',
   imageFiles: [],
   disciplines: [],
   featured: false,
+  visible: true,
   order: 0,
 };
 
@@ -60,55 +65,60 @@ export default function MuseForm() {
   const navigate = useNavigate();
   const isNew = !id || id === 'new';
   const [form, setForm] = useState(initialForm);
+  const [imageItems, setImageItems] = useState([]);
+  const [mainImageId, setMainImageId] = useState(null);
   const [disciplines, setDisciplines] = useState([]);
+  const [removedImages, setRemovedImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
-  const uploadsBase = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
-    : '';
+  const originalImages = useMemo(() => imageItems.filter((it) => it.type === 'existing').map((it) => it.url), [imageItems]);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [discRes, museRes] = await Promise.all([
-          api.get('/admin/disciplines'),
-          isNew ? Promise.resolve({ data: null }) : api.get('/admin/muses').then((r) => {
-            const m = (r.data ?? []).find((x) => x._id === id);
-            return { data: m ?? null };
-          }),
-        ]);
+        const discRes = await api.get('/admin/disciplines');
         const disc = discRes.data ?? [];
         setDisciplines(
-          disc.sort((a, b) => DISCIPLINE_ORDER.indexOf(a.slug) - DISCIPLINE_ORDER.indexOf(b.slug))
+          [...disc].sort((a, b) => DISCIPLINE_ORDER.indexOf(a.slug) - DISCIPLINE_ORDER.indexOf(b.slug))
         );
-        if (!isNew && museRes.data) {
-          const m = museRes.data;
-          const profile = { ...emptyProfile(), ...(m.profile && typeof m.profile === 'object' ? m.profile : {}) };
+
+        let muse = null;
+        if (!isNew) {
+          const listRes = await api.get('/admin/muses');
+          muse = (listRes.data ?? []).find((x) => x._id === id) ?? null;
+        }
+
+        if (muse) {
+          const profile = { ...emptyProfile(), ...(muse.profile && typeof muse.profile === 'object' ? muse.profile : {}) };
           setForm({
-            name: m.name ?? '',
-            slug: m.slug ?? '',
-            title: m.title ?? '',
-            tier: ['sweet', 'premium', 'excellente', 'elite'].includes(m.tier) ? m.tier : 'sweet',
-            intro: m.intro ?? '',
+            name: muse.name ?? '',
+            slug: muse.slug ?? '',
+            title: muse.title ?? '',
+            tier: ['sweet', 'premium', 'excellente', 'elite'].includes(muse.tier) ? muse.tier : 'sweet',
+            intro: muse.intro ?? '',
             profile,
-            eroticPreferences: Array.isArray(m.eroticPreferences) ? m.eroticPreferences : [],
-            bio: m.bio ?? '',
-            imageUrl: m.imageUrl ?? '',
+            eroticPreferences: Array.isArray(muse.eroticPreferences) ? muse.eroticPreferences : [],
+            bio: muse.bio ?? '',
             imageFiles: [],
-            disciplines: (m.disciplines ?? []).map((d) => (typeof d === 'object' ? d._id : d)),
-            featured: !!m.featured,
-            order: m.order ?? 0,
+            disciplines: (muse.disciplines ?? []).map((d) => (typeof d === 'object' ? d._id : d)),
+            featured: !!muse.featured,
+            visible: muse.visible !== false,
+            order: muse.order ?? 0,
           });
+          const urls = [muse.imageUrl, ...(Array.isArray(muse.gallery) ? muse.gallery : [])].filter(Boolean);
+          const unique = [...new Set(urls)];
+          const items = unique.map(existingItem);
+          setImageItems(items);
+          setMainImageId(items[0]?.id ?? null);
         } else if (isNew) {
           const listRes = await api.get('/admin/muses');
-          const list = listRes.data ?? [];
-          setForm((f) => ({ ...f, order: list.length }));
+          setForm((f) => ({ ...f, order: (listRes.data ?? []).length }));
         }
       } catch {
-        setMessage('Failed to load data.');
+        setError('Failed to load data.');
       } finally {
         setLoading(false);
       }
@@ -125,48 +135,69 @@ export default function MuseForm() {
     }));
   };
 
+  const handleImagesChange = (next) => {
+    const nextUrls = new Set(next.filter((it) => it.type === 'existing').map((it) => it.url));
+    const removed = originalImages.filter((url) => !nextUrls.has(url));
+    setRemovedImages((prev) => [...new Set([...prev, ...removed])]);
+    setImageItems(next);
+  };
+
+  const orderedImages = useMemo(() => {
+    const main = imageItems.find((it) => it.id === mainImageId);
+    return main ? [main, ...imageItems.filter((it) => it.id !== mainImageId)] : imageItems;
+  }, [imageItems, mainImageId]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
+    setError('');
     try {
-      const hasFiles = Array.isArray(form.imageFiles) && form.imageFiles.length > 0;
-      if (hasFiles) {
-        const fd = new FormData();
-        fd.append('name', form.name);
-        fd.append('slug', form.slug);
-        fd.append('title', form.title);
-        fd.append('tier', form.tier);
-        fd.append('intro', form.intro);
-        fd.append('profile', JSON.stringify(form.profile));
-        fd.append('eroticPreferences', JSON.stringify(form.eroticPreferences));
-        fd.append('bio', form.bio);
-        fd.append('disciplines', JSON.stringify(form.disciplines));
-        fd.append('featured', form.featured);
-        fd.append('order', form.order);
-        form.imageFiles.forEach((file) => fd.append('images', file));
-        if (form.imageUrl) fd.append('imageUrl', form.imageUrl);
+      const fileItems = orderedImages.filter((it) => it.type === 'file');
+      const existingUrls = orderedImages.filter((it) => it.type === 'existing').map((it) => it.url);
+      const mainImageUrl = existingUrls[0] ?? '';
+      const galleryUrls = existingUrls.slice(1);
 
-        if (isNew) {
-          await api.post('/admin/muses', fd);
-          setMessage('Muse created.');
-        } else {
-          await api.put(`/admin/muses/${id}`, fd);
-          setMessage('Muse updated.');
-        }
+      const payload = {
+        name: form.name,
+        slug: form.slug,
+        title: form.title,
+        tier: form.tier,
+        intro: form.intro,
+        profile: JSON.stringify(form.profile),
+        eroticPreferences: JSON.stringify(form.eroticPreferences),
+        bio: form.bio,
+        disciplines: JSON.stringify(form.disciplines),
+        featured: form.featured,
+        visible: form.visible,
+        order: form.order,
+      };
+
+      if (fileItems.length) {
+        const fd = new FormData();
+        Object.entries(payload).forEach(([key, value]) => fd.append(key, value));
+        if (mainImageUrl) fd.append('imageUrl', mainImageUrl);
+        fd.append('gallery', JSON.stringify(galleryUrls));
+        fileItems.forEach((it) => fd.append('images', it.file));
+        if (isNew) await api.post('/admin/muses', fd);
+        else await api.put(`/admin/muses/${id}`, fd);
       } else {
-        const payload = { ...form, imageFiles: undefined };
-        if (isNew) {
-          await api.post('/admin/muses', payload);
-          setMessage('Muse created.');
-        } else {
-          await api.put(`/admin/muses/${id}`, payload);
-          setMessage('Muse updated.');
-        }
+        const body = { ...payload, imageUrl: mainImageUrl, gallery: galleryUrls };
+        if (isNew) await api.post('/admin/muses', body);
+        else await api.put(`/admin/muses/${id}`, body);
       }
-      setTimeout(() => navigate('/muses'), 800);
+
+      // Remove files that were detached from this muse
+      await Promise.all(
+        removedImages
+          .filter((url) => url.startsWith('/uploads/'))
+          .map((url) => api.delete(`/admin/uploads/${url.split('/').pop()}`).catch(() => null))
+      );
+
+      toast(isNew ? 'Muse created.' : 'Muse updated.');
+      navigate('/muses');
     } catch (err) {
-      setMessage(err.response?.data?.message || 'Save failed.');
+      setError(err.response?.data?.message || 'Save failed.');
+      toast(err.response?.data?.message || 'Save failed.', 'error');
     } finally {
       setSaving(false);
     }
@@ -174,240 +205,193 @@ export default function MuseForm() {
 
   if (loading) {
     return (
-      <div className="text-gray-500">Loading...</div>
+      <div className="space-y-4">
+        <div className="h-8 w-48 animate-pulse rounded bg-cream-200" />
+        <div className="h-64 animate-pulse rounded-xl bg-cream-200/70" />
+      </div>
     );
   }
 
   return (
-    <div className="max-w-2xl">
-      <div className="mb-6">
-        <Link
-          to="/muses"
-          className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 text-sm"
-        >
-          <HiOutlineArrowLeft /> Back to list
-        </Link>
-      </div>
+    <div className="max-w-4xl">
+      <Link to="/muses" className="mb-4 inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
+        <HiOutlineArrowLeft /> Back to Muses
+      </Link>
 
-      <h1 className="text-2xl font-semibold text-gray-900 tracking-[0.16em] uppercase mb-6">
-        {isNew ? 'Add new Muse' : 'Edit Muse'}
-      </h1>
+      <PageHeader
+        eyebrow="Muse"
+        title={isNew ? 'Add new Muse' : 'Edit Muse'}
+        description="Everything the House shows about this Muse, in one place."
+      />
 
-      {message && (
-        <p className={`text-sm mb-4 ${message.includes('failed') ? 'text-red-600' : 'text-gray-600'}`}>
-          {message}
-        </p>
+      {error && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
-          <input
-            placeholder="Muse name"
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-            required
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Slug</label>
-          <input
-            placeholder="jennifer-munich (used in URL)"
-            value={form.slug}
-            onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
-          <input
-            placeholder="E.g.: Excellent Escort Model Jennifer"
-            value={form.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Pricing tier</label>
-          <select
-            value={form.tier}
-            onChange={(e) => setForm((f) => ({ ...f, tier: e.target.value }))}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-          >
-            {TIER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-gray-500 mt-1">Fees are taken from the shared price table for this tier.</p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Images</label>
-          <p className="text-xs text-gray-500 mb-2">
-            Choose one or more images for the muse. The first image will be used as the main image.
-          </p>
-          <input
-            type="file"
-            multiple
-            accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
-            onChange={(e) =>
-              setForm((f) => ({
-                ...f,
-                imageFiles: Array.from(e.target.files ?? []),
-              }))
-            }
-            className="w-full text-sm text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-gray-200 file:text-gray-800"
-          />
-          <label className="block text-sm font-medium text-gray-700 mt-3 mb-1">Or Image URL (optional)</label>
-          <input
-            placeholder="/uploads/xxx.jpg or full URL"
-            value={form.imageUrl}
-            onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 text-sm"
-          />
-          {form.imageUrl && (
-            <img
-              src={
-                form.imageUrl.startsWith('/')
-                  ? `${uploadsBase}${form.imageUrl}`
-                  : form.imageUrl
-              }
-              alt="Preview"
-              className="mt-2 h-32 object-cover rounded border border-gray-200"
-              onError={(e) => (e.target.style.display = 'none')}
+        <Card>
+          <CardHeader title="Basics" subtitle="Name, URL and pricing tier." />
+          <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="Name *"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="Muse name"
+              required
             />
-          )}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Intro (short introduction)</label>
-          <textarea
-            placeholder="Hey, I'm Jennifer! I'm a passionate..."
-            value={form.intro}
-            onChange={(e) => setForm((f) => ({ ...f, intro: e.target.value }))}
-            rows={5}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 resize-y"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Profile (profile details)</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {PROFILE_KEYS.map(({ key, label }) => (
-              <div key={key}>
-                <label className="block text-xs text-gray-500 mb-0.5">{label}</label>
-                <input
-                  value={form.profile[key] ?? ''}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      profile: { ...f.profile, [key]: e.target.value },
-                    }))
-                  }
-                  placeholder={label}
-                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 text-sm"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">My preferences in erotic experiences</label>
-          <p className="text-xs text-gray-500 mb-2">One per line (e.g.: GFE, Cunnilingus, Role play)</p>
-          <textarea
-            placeholder={'Club visits (by arrangement)\nCOB\nCOF\nDates with couples\n...'}
-            value={(form.eroticPreferences || []).join('\n')}
-            onChange={(e) =>
-              setForm((f) => ({
-                ...f,
-                eroticPreferences: e.target.value
-                  .split(/\n/)
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              }))
-            }
-            rows={8}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 text-sm font-mono"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Bio (optional – free text, used when not using Intro/Profile above)</label>
-          <textarea
-            placeholder="Optional if Intro, Profile and Erotic preferences are filled."
-            value={form.bio}
-            onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
-            rows={4}
-            className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 resize-y"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Disciplines (shown on Home & Muses page)
-          </label>
-          <p className="text-xs text-gray-500 mb-2">
-            Choose at least 1 discipline so the muse appears in the corresponding tab.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {disciplines.map((d) => (
-              <label
-                key={d._id}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white cursor-pointer hover:bg-gray-50"
-              >
-                <input
-                  type="checkbox"
-                  checked={form.disciplines.includes(d._id)}
-                  onChange={() => toggleDiscipline(d._id)}
-                />
-                <span className="font-medium text-gray-900">{d.title?.toUpperCase() ?? d.slug}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-6">
-          <label className="flex items-center gap-2 text-gray-700">
-            <input
-              type="checkbox"
-              checked={form.featured}
-              onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))}
+            <Field
+              label="Slug"
+              value={form.slug}
+              onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+              placeholder="jennifer-munich (used in URL)"
+              hint="Lowercase, no spaces."
             />
-            Featured
-          </label>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Order</label>
-            <input
+            <Field
+              label="Title"
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="E.g.: Excellent Escort Model Jennifer"
+              className="sm:col-span-2"
+            />
+            <Select
+              label="Pricing tier"
+              value={form.tier}
+              onChange={(e) => setForm((f) => ({ ...f, tier: e.target.value }))}
+              hint="Fees come from the shared price table for this tier."
+            >
+              {TIER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+            <Field
+              label="Order"
               type="number"
               min={0}
               value={form.order}
               onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) || 0 }))}
-              className="w-24 px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
             />
-          </div>
-        </div>
+            <div className="flex flex-wrap items-center gap-6 sm:col-span-2">
+              <Checkbox
+                label="Featured"
+                checked={form.featured}
+                onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))}
+              />
+              <Checkbox
+                label="Visible on site"
+                checked={form.visible}
+                onChange={(e) => setForm((f) => ({ ...f, visible: e.target.checked }))}
+              />
+            </div>
+          </CardBody>
+        </Card>
 
-        <div className="flex gap-3 pt-4 border-t border-gray-200">
-          <Link
-            to="/muses"
-            className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
-          >
+        <Card>
+          <CardHeader
+            title="Images"
+            subtitle="Upload from your computer, drag and drop, or link to an existing image. The main image is shown first."
+          />
+          <CardBody>
+            <ImageUploader
+              items={imageItems}
+              onChange={handleImagesChange}
+              mainId={mainImageId}
+              onMainChange={setMainImageId}
+            />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Content" subtitle="Introduction and erotic preferences shown on the profile." />
+          <CardBody className="space-y-4">
+            <Textarea
+              label="Intro (short introduction)"
+              value={form.intro}
+              onChange={(e) => setForm((f) => ({ ...f, intro: e.target.value }))}
+              rows={5}
+              placeholder="Hey, I'm Jennifer! I'm a passionate..."
+            />
+            <Textarea
+              label="My preferences in erotic experiences"
+              value={(form.eroticPreferences || []).join('\n')}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  eroticPreferences: e.target.value
+                    .split(/\n/)
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                }))
+              }
+              rows={6}
+              hint="One per line (e.g.: GFE, Cunnilingus, Role play)."
+              placeholder={'Club visits (by arrangement)\nCOB\nCOF\nDates with couples'}
+            />
+            <Textarea
+              label="Bio (optional free text)"
+              value={form.bio}
+              onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
+              rows={4}
+              hint="Used when Intro / Profile are not filled."
+              placeholder="Optional if Intro, Profile and Erotic preferences are filled."
+            />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Profile details" subtitle="Structured facts shown in the profile table." />
+          <CardBody className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {PROFILE_KEYS.map(({ key, label }) => (
+              <Field
+                key={key}
+                label={label}
+                value={form.profile[key] ?? ''}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, profile: { ...f.profile, [key]: e.target.value } }))
+                }
+                placeholder={label}
+              />
+            ))}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Disciplines" subtitle="Choose at least one so the Muse appears in the right tab." />
+          <CardBody>
+            <div className="flex flex-wrap gap-2">
+              {disciplines.map((d) => {
+                const checked = form.disciplines.includes(d._id);
+                return (
+                  <label
+                    key={d._id}
+                    className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                      checked
+                        ? 'border-warm-gold bg-warm-gold/15 text-warm-brown'
+                        : 'border-ink-line bg-white text-ink-soft hover:border-ink-muted/50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={checked}
+                      onChange={() => toggleDiscipline(d._id)}
+                    />
+                    {d.title?.toUpperCase() ?? d.slug}
+                  </label>
+                );
+              })}
+            </div>
+          </CardBody>
+        </Card>
+
+        <div className="sticky bottom-4 flex items-center justify-end gap-3 rounded-xl border border-ink-line bg-white/95 px-4 py-3 shadow-float backdrop-blur">
+          <Link to="/muses" className="text-sm text-ink-muted hover:text-ink">
             Cancel
           </Link>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-lg bg-gray-900 text-white font-medium hover:bg-gray-800 disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Save'}
-          </button>
+          <Button type="submit" disabled={saving} size="lg">
+            {saving ? 'Saving...' : isNew ? 'Create Muse' : 'Save changes'}
+          </Button>
         </div>
       </form>
     </div>

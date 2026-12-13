@@ -4,6 +4,7 @@ const manifestoItemSchema = new mongoose.Schema(
   {
     number: { type: String, required: true },
     text: { type: String, required: true },
+    visible: { type: Boolean, default: true },
   },
   { _id: false }
 );

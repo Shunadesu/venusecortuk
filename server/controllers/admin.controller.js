@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Muse = require('../models/Muse');
@@ -264,16 +266,85 @@ const getManifesto = async (req, res) => {
   }
 };
 
+// Whole-list save (kept for compatibility)
 const updateManifesto = async (req, res) => {
   try {
+    const items = (Array.isArray(req.body.items) ? req.body.items : [])
+      .map((item) => ({
+        number: String(item?.number ?? '').trim(),
+        text: String(item?.text ?? '').trim(),
+        visible: item?.visible !== false,
+      }))
+      .filter((item) => item.number || item.text);
     const manifesto = await Manifesto.findOneAndUpdate(
       {},
-      { items: req.body.items },
-      { new: true, upsert: true }
+      { items },
+      { new: true, upsert: true, runValidators: true }
     );
     res.json(manifesto);
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+};
+
+const parseManifestoItem = (body) => {
+  const number = String(body?.number ?? '').trim();
+  const text = String(body?.text ?? '').trim();
+  if (!number || !text) throw new Error('Number and text are required');
+  const item = { number, text };
+  if (body?.visible !== undefined) item.visible = body.visible === true || body.visible === 'true';
+  return item;
+};
+
+const getManifestoDoc = async () => {
+  let manifesto = await Manifesto.findOne();
+  if (!manifesto) manifesto = await Manifesto.create({ items: [] });
+  return manifesto;
+};
+
+const createManifestoItem = async (req, res) => {
+  try {
+    const item = parseManifestoItem(req.body);
+    const manifesto = await getManifestoDoc();
+    manifesto.items.push(item);
+    await manifesto.save();
+    res.status(201).json(manifesto);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+};
+
+const updateManifestoItem = async (req, res) => {
+  try {
+    const index = Number(req.params.index);
+    const manifesto = await getManifestoDoc();
+    const item = manifesto.items[index];
+    if (!item) return res.status(404).json({ message: 'Manifesto item not found' });
+    if (req.body.number !== undefined || req.body.text !== undefined) {
+      const parsed = parseManifestoItem({ ...item.toObject(), ...req.body });
+      item.number = parsed.number;
+      item.text = parsed.text;
+    }
+    if (req.body.visible !== undefined) {
+      item.visible = req.body.visible === true || req.body.visible === 'true';
+    }
+    await manifesto.save();
+    res.json(manifesto);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+};
+
+const deleteManifestoItem = async (req, res) => {
+  try {
+    const index = Number(req.params.index);
+    const manifesto = await getManifestoDoc();
+    if (!manifesto.items[index]) return res.status(404).json({ message: 'Manifesto item not found' });
+    manifesto.items.splice(index, 1);
+    await manifesto.save();
+    res.json(manifesto);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };
 
@@ -432,6 +503,27 @@ const getUsers = async (req, res) => {
   }
 };
 
+// ─── Uploads ───────────────────────────────────────────────────────────────
+
+const UPLOADS_DIR = path.join(__dirname, '../uploads');
+
+const deleteUpload = async (req, res) => {
+  try {
+    const filename = path.basename(String(req.params.filename || ''));
+    const filePath = path.join(UPLOADS_DIR, filename);
+    if (!filename || !filePath.startsWith(UPLOADS_DIR)) {
+      return res.status(400).json({ message: 'Invalid filename' });
+    }
+    if (!fs.existsSync(filePath)) {
+      return res.json({ message: 'File already removed' });
+    }
+    fs.unlinkSync(filePath);
+    res.json({ message: 'File deleted' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 module.exports = {
   login,
   getSiteSettings,
@@ -446,6 +538,9 @@ module.exports = {
   deleteDiscipline,
   getManifesto,
   updateManifesto,
+  createManifestoItem,
+  updateManifestoItem,
+  deleteManifestoItem,
   getContactChannels,
   updateContactChannels,
   getFees,
@@ -456,4 +551,5 @@ module.exports = {
   getBookings,
   markBookingRead,
   getUsers,
+  deleteUpload,
 };

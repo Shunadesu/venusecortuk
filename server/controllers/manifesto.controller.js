@@ -19,7 +19,8 @@ const get = async (req, res) => {
   try {
     let manifesto = await Manifesto.findOne();
     if (!manifesto) manifesto = await Manifesto.create({ items: DEFAULT_ITEMS });
-    res.json(manifesto);
+    const items = (manifesto.items || []).filter((item) => item.visible !== false);
+    res.json({ ...manifesto.toObject(), items });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

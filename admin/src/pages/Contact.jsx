@@ -1,29 +1,39 @@
 import { useEffect, useState } from 'react';
-import { HiOutlineSave } from 'react-icons/hi';
+import { HiOutlinePlus, HiOutlineTrash, HiOutlineSave, HiOutlineMail } from 'react-icons/hi';
 import api from '../api/axios';
+import PageHeader from '../components/ui/PageHeader';
+import Button from '../components/ui/Button';
+import Card, { CardHeader, CardBody } from '../components/ui/Card';
+import Field, { Checkbox } from '../components/ui/Field';
+import EmptyState from '../components/ui/EmptyState';
+import { toast } from '../components/ui/Toast';
+
+const EMPTY_CHANNEL = { label: '', role: '', email: '', link: '', visible: true };
 
 export default function Contact() {
-  const [channels, setChannels] = useState([{ label: '', role: '', email: '', link: '', visible: true }]);
+  const [channels, setChannels] = useState([EMPTY_CHANNEL]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
 
   useEffect(() => {
-    api.get('/admin/contact').then(({ data }) => {
-      const list = Array.isArray(data) && data.length ? data : [{ label: '', role: '', email: '', link: '', visible: true }];
-      setChannels(list.map((c) => ({ ...c, link: c.link ?? '' })));
-    }).finally(() => setLoading(false));
+    api
+      .get('/admin/contact')
+      .then(({ data }) => {
+        const list = Array.isArray(data) && data.length ? data : [EMPTY_CHANNEL];
+        setChannels(list.map((c) => ({ ...c, link: c.link ?? '' })));
+      })
+      .catch((err) => toast(err.response?.data?.message || 'Load failed', 'error'))
+      .finally(() => setLoading(false));
   }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
     try {
       await api.put('/admin/contact', { channels });
-      setMessage('Saved successfully');
+      toast('Contact channels saved.');
     } catch (err) {
-      setMessage(err.response?.data?.message || 'Save failed');
+      toast(err.response?.data?.message || 'Save failed', 'error');
     } finally {
       setSaving(false);
     }
@@ -37,76 +47,91 @@ export default function Contact() {
     });
   };
 
-  const addChannel = () => setChannels((prev) => [...prev, { label: '', role: '', email: '', link: '', visible: true }]);
+  const addChannel = () => setChannels((prev) => [...prev, EMPTY_CHANNEL]);
   const removeChannel = (i) => setChannels((prev) => prev.filter((_, j) => j !== i));
-
-  if (loading) return <div className="text-gray-500">Loading...</div>;
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900 mb-6 tracking-[0.16em] uppercase">
-        Contact Channels
-      </h1>
-      <form onSubmit={handleSubmit} className="max-w-2xl space-y-4">
-        {message && (
-          <p className={`text-sm ${message.includes('Saved') ? 'text-green-600' : 'text-red-600'}`}>
-            {message}
-          </p>
-        )}
-        {channels.map((ch, i) => (
-          <div key={i} className="p-4 rounded-xl bg-white border border-gray-200 space-y-3">
-            <input
-              value={ch.label ?? ''}
-              onChange={(e) => updateChannel(i, 'label', e.target.value)}
-              placeholder="Label (e.g. Curation)"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-            />
-            <input
-              value={ch.role ?? ''}
-              onChange={(e) => updateChannel(i, 'role', e.target.value)}
-              placeholder="Role (e.g. House Liaison)"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-            />
-            <input
-              type="email"
-              value={ch.email ?? ''}
-              onChange={(e) => updateChannel(i, 'email', e.target.value)}
-              placeholder="Email"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-            />
-            <input
-              type="text"
-              value={ch.link ?? ''}
-              onChange={(e) => updateChannel(i, 'link', e.target.value)}
-              placeholder="Phone / WhatsApp link (e.g. tel:+4915234628558 or https://wa.me/49...)"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900"
-            />
-            <label className="flex items-center gap-2 text-gray-700">
-              <input
-                type="checkbox"
-                checked={!!ch.visible}
-                onChange={(e) => updateChannel(i, 'visible', e.target.checked)}
+      <PageHeader
+        eyebrow="Contact"
+        title="Contact channels"
+        description="How visitors reach the House: curation, bookings, press and anything else."
+        actions={
+          <Button variant="outline" onClick={addChannel}>
+            <HiOutlinePlus className="h-4 w-4" /> Add channel
+          </Button>
+        }
+      />
+
+      {loading ? (
+        <div className="h-48 animate-pulse rounded-xl bg-cream-200/70" />
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {channels.length === 0 && (
+            <Card>
+              <EmptyState
+                icon={HiOutlineMail}
+                title="No channels"
+                description="Add a channel so visitors know where to write."
+                action={<Button onClick={addChannel}>Add channel</Button>}
               />
-              Visible
-            </label>
-            <button type="button" onClick={() => removeChannel(i)} className="text-sm text-red-600 hover:underline">
-              Remove channel
-            </button>
+            </Card>
+          )}
+
+          {channels.map((ch, i) => (
+            <Card key={i}>
+              <CardHeader
+                title={`Channel ${i + 1}`}
+                subtitle={ch.label || 'Untitled channel'}
+                action={
+                  <Button variant="danger" size="sm" type="button" onClick={() => removeChannel(i)}>
+                    <HiOutlineTrash className="h-3.5 w-3.5" /> Remove
+                  </Button>
+                }
+              />
+              <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="Label"
+                  value={ch.label ?? ''}
+                  onChange={(e) => updateChannel(i, 'label', e.target.value)}
+                  placeholder="e.g. Curation"
+                />
+                <Field
+                  label="Role"
+                  value={ch.role ?? ''}
+                  onChange={(e) => updateChannel(i, 'role', e.target.value)}
+                  placeholder="e.g. House Liaison"
+                />
+                <Field
+                  label="Email"
+                  type="email"
+                  value={ch.email ?? ''}
+                  onChange={(e) => updateChannel(i, 'email', e.target.value)}
+                  placeholder="contact@venusecort.uk"
+                />
+                <Field
+                  label="Phone / WhatsApp link"
+                  value={ch.link ?? ''}
+                  onChange={(e) => updateChannel(i, 'link', e.target.value)}
+                  placeholder="tel:+49... or https://wa.me/49..."
+                />
+                <Checkbox
+                  label="Visible"
+                  checked={!!ch.visible}
+                  onChange={(e) => updateChannel(i, 'visible', e.target.checked)}
+                  className="sm:col-span-2"
+                />
+              </CardBody>
+            </Card>
+          ))}
+
+          <div className="flex justify-end">
+            <Button type="submit" disabled={saving} size="lg">
+              <HiOutlineSave className="h-4 w-4" /> {saving ? 'Saving...' : 'Save channels'}
+            </Button>
           </div>
-        ))}
-        <div className="flex gap-2">
-          <button type="button" onClick={addChannel} className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
-            Add channel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-900 text-white font-medium hover:bg-gray-800 disabled:opacity-50"
-          >
-            <HiOutlineSave className="w-5 h-5" /> Save
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
     </div>
   );
 }

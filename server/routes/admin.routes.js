@@ -30,6 +30,9 @@ router.delete('/disciplines/:id', admin.deleteDiscipline);
 // Manifesto
 router.get('/manifesto',  admin.getManifesto);
 router.put('/manifesto',  admin.updateManifesto);
+router.post('/manifesto',              admin.createManifestoItem);
+router.put('/manifesto/:index',         admin.updateManifestoItem);
+router.delete('/manifesto/:index',      admin.deleteManifestoItem);
 
 // Contact channels
 router.get('/contact', admin.getContactChannels);
@@ -52,5 +55,8 @@ router.patch('/bookings/:id',   admin.markBookingRead);
 
 // Users (read-only)
 router.get('/users', admin.getUsers);
+
+// Uploads (delete orphaned image files)
+router.delete('/uploads/:filename', admin.deleteUpload);
 
 module.exports = router;
