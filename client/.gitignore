@@ -1,17 +1,9 @@
 # dependencies
 /node_modules
-/.pnp
-.pnp.js
 
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
+# build output
+/dist
+/.vite
 
 # misc
 .DS_Store

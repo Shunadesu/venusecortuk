@@ -6,7 +6,6 @@ import react from '@vitejs/plugin-react';
 // and are then proxied to this target, so the real BE domain is not exposed
 // in frontend code during development.
 const DEV_API_TARGET = 'https://venusecort.online';
-// const DEV_API_TARGET = 'http://localhost:2802';
 
 export default defineConfig({
   plugins: [react()],
